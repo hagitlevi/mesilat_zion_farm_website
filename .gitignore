@@ -19,3 +19,10 @@ data.json
 
 # Superpowers SDD workspace
 .superpowers/
+
+# קבצים מקומיים שלא נכנסים לגיט
+receipts_export/
+.claude/
+Claude outputs/
+db.sqlite3-shm
+db.sqlite3-wal
