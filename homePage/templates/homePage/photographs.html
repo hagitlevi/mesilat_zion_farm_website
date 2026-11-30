@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block specific_title %}צילומים עם סוסים | מסילת ציון, יער בורמה, ליד בית שמש{% endblock %}
-{% block meta_description %}צילומים עם סוסים וחיות נוספות — פרה, כלב פודל, חמור ואפרוחים — ביער בורמה, במסילת ציון ליד בית שמש. פינת צילום עם ביקתות וקיר גרפיטי. מתאים לחלאקה, ימי הולדת וחתונות. החל מ-200 ₪.{% endblock %}
+{% block meta_description %}צילומים עם סוסים וחיות נוספות — פרה, כלב פודל, חמור ואפרוחים — ביער בורמה, במסילת ציון ליד בית שמש. פינת צילום עם ביקתות וקיר גרפיטי. מתאים לחלאקה, ימי הולדת וחתונות. החל מ-{{ price_min|floatformat:"-2" }} ₪.{% endblock %}
 
 {% block image_src %}{% static 'homePage/images/photographs.jpg' %}{% endblock %}
 
@@ -43,8 +43,9 @@
 
 <ul class="price-list">
   <li><span>משך זמן הצילומים</span><strong>חצי שעה</strong></li>
-  <li><span>עם סוס לבן</span><strong>250 ₪</strong></li>
-  <li><span>עם סוס חום</span><strong>200 ₪</strong></li>
+{% for row in price_rows %}
+  <li><span>{{ row.label }}</span><strong>{{ row.price|floatformat:"-2" }} ₪</strong></li>
+{% endfor %}
 </ul>
 
 <p class="text-note">

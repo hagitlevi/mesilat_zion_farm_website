@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block specific_title %}רכיבה בזריחה על סוסים | מסילת ציון, ליד בית שמש ושער הגיא{% endblock %}
-{% block meta_description %}רכיבה בזריחה על סוסים במסילת ציון, ליד בית שמש ושער הגיא. שעה וחצי רכיבה בין 5:00-8:00, עצירת קפה בדרך, 350 ₪ לאדם.{% endblock %}
+{% block meta_description %}רכיבה בזריחה על סוסים במסילת ציון, ליד בית שמש ושער הגיא. שעה וחצי רכיבה בין 5:00-8:00, עצירת קפה בדרך, {{ activity.price|floatformat:"-2" }} ₪ לאדם.{% endblock %}
 
 {% block image_src %}{% static 'homePage/images/sunrise-riding.jpg' %}{% endblock %}
 
@@ -37,7 +37,7 @@
 
 <ul class="price-list">
   <li><span>משך הפעילות</span><strong>שעה וחצי</strong></li>
-  <li><span>מחיר</span><strong>350 ₪ לאדם</strong></li>
+  <li><span>מחיר</span><strong>{{ activity.price|floatformat:"-2" }} ₪ לאדם</strong></li>
 </ul>
 
 <p class="text-note">

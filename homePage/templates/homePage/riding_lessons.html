@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block specific_title %}שיעורי רכיבה וטיפולים רגשיים | מסילת ציון, ליד בית שמש ושער הגיא{% endblock %}
-{% block meta_description %}שיעורי רכיבה טיפולית ורכיבה רגילה במסילת ציון, ליד בית שמש ושער הגיא. שיעור פרטני של 30 דק' עם מדריך/ה מוסמך/ת, 200 ₪ לשיעור. קבעו תור עוד היום.{% endblock %}
+{% block meta_description %}שיעורי רכיבה טיפולית ורכיבה רגילה במסילת ציון, ליד בית שמש ושער הגיא. שיעור פרטני של 30 דק' עם מדריך/ה מוסמך/ת, {{ activity.price|floatformat:"-2" }} ₪ לשיעור. קבעו תור עוד היום.{% endblock %}
 
 {% block image_src %}{% static 'homePage/images/riding-lessons.jpg' %}{% endblock %}
 
@@ -34,7 +34,7 @@
 
 {% block description_text %}
 <ul class="price-list">
-  <li><span>עלות</span><strong>200 ₪ לשיעור</strong></li>
+  <li><span>עלות</span><strong>{{ activity.price|floatformat:"-2" }} ₪ לשיעור</strong></li>
 </ul>
 
 <p class="text-note">תדירות וצורת השיעור: פעם בשבוע, שיעור פרטני של 30 דק׳ עם מדריך/ה מוסמך/ת</p>

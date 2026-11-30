@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block specific_title %}רכיבת שטח על סוסים | מסילת ציון, ליד בית שמש ושער הגיא{% endblock %}
-{% block meta_description %}רכיבת שטח קבוצתית על סוסים במסילת ציון, ליד בית שמש ושער הגיא. מותאם ל-2 עד {{ activity.max_participants }} רוכבים, החל מ-150 ₪ לאדם.{% endblock %}
+{% block meta_description %}רכיבת שטח קבוצתית על סוסים במסילת ציון, ליד בית שמש ושער הגיא. מותאם ל-2 עד {{ activity.max_participants }} רוכבים, החל מ-{{ price_min|floatformat:"-2" }} ₪ לאדם.{% endblock %}
 
 {% block image_src %}{% static 'homePage/images/group-riding.jpg' %}{% endblock %}
 
@@ -38,11 +38,9 @@
 
 <u>מחירים (לאדם)</u>
 <ul class="price-list">
-  <li><span>חצי שעה</span><strong>150 ₪</strong></li>
-  <li><span>45 דקות</span><strong>200 ₪</strong></li>
-  <li><span>שעה</span><strong>220 ₪</strong></li>
-  <li><span>שעה וחצי</span><strong>290 ₪</strong></li>
-  <li><span>שעתיים</span><strong>350 ₪</strong></li>
+{% for row in price_rows %}
+  <li><span>{{ row.label }}</span><strong>{{ row.price|floatformat:"-2" }} ₪</strong></li>
+{% endfor %}
 </ul>
 {% endblock %}
 

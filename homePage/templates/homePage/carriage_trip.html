@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block specific_title %}טיול כרכרה | מסילת ציון, יער בורמה, ליד בית שמש{% endblock %}
-{% block meta_description %}טיול כרכרה רגוע ביער בורמה, במסילת ציון ליד בית שמש. מתאים למשפחות וזוגות, 2-6 נוסעים, החל מ-500 ₪ לכרכרה.{% endblock %}
+{% block meta_description %}טיול כרכרה רגוע ביער בורמה, במסילת ציון ליד בית שמש. מתאים למשפחות וזוגות, 2-6 נוסעים, החל מ-{{ price_min|floatformat:"-2" }} ₪ לכרכרה.{% endblock %}
 
 {% block image_src %}{% static 'homePage/images/carriage-trip.jpg' %}{% endblock %}
 
@@ -38,9 +38,9 @@
 
 <u>מחירים (לכרכרה)</u>
 <ul class="price-list">
-  <li><span>חצי שעה</span><strong>500 ₪</strong></li>
-  <li><span>45 דקות</span><strong>650 ₪</strong></li>
-  <li><span>שעה</span><strong>750 ₪</strong></li>
+{% for row in price_rows %}
+  <li><span>{{ row.label }}</span><strong>{{ row.price|floatformat:"-2" }} ₪</strong></li>
+{% endfor %}
 </ul>
 {% endblock %}
 

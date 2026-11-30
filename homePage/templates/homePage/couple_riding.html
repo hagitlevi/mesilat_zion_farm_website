@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block specific_title %}רכיבה זוגית רומנטית | מסילת ציון, ליד בית שמש ושער הגיא{% endblock %}
-{% block meta_description %}רכיבה זוגית רומנטית על סוסים במסילת ציון, ליד בית שמש ושער הגיא. אפשרות לפיקניק, יין וגבינות, רכיבת זריחה/לילה זוגית. החל מ-300 ₪ לזוג.{% endblock %}
+{% block meta_description %}רכיבה זוגית רומנטית על סוסים במסילת ציון, ליד בית שמש ושער הגיא. אפשרות לפיקניק, יין וגבינות, רכיבת זריחה/לילה זוגית. החל מ-{{ price_min|floatformat:"-2" }} ₪ לזוג.{% endblock %}
 
 {% block image_src %}{% static 'homePage/images/couple-riding.jpg' %}{% endblock %}
 
@@ -37,20 +37,21 @@
 
 <div class="price-group-title">רכיבה ביום</div>
 <ul class="price-list">
-  <li><span>חצי שעה</span><strong>300 ₪</strong></li>
-  <li><span>45 דקות</span><strong>400 ₪</strong></li>
-  <li><span>שעה</span><strong>440 ₪</strong></li>
-  <li><span>שעה וחצי</span><strong>680 ₪</strong></li>
-  <li><span>שעתיים</span><strong>760 ₪</strong></li>
+{% for row in day_rows %}
+  <li><span>{{ row.label }}</span><strong>{{ row.price|floatformat:"-2" }} ₪</strong></li>
+{% endfor %}
 </ul>
 
 <p class="text-note">רכיבה זוגית עם פיקניק רומנטי לשעתיים הכוללת יין אדום/לבן לבחירתכם, לחם, גבינות ונישנושים</p>
 
+{% if special_rows %}
 <div class="price-group-title">עם פיקניק / זריחה ולילה</div>
 <ul class="price-list">
-  <li><span>שעתיים עם פיקניק</span><strong>900 ₪</strong></li>
-  <li><span>רכיבת זריחה/לילה — לשעה וחצי</span><strong>900 ₪</strong></li>
+{% for row in special_rows %}
+  <li><span>{{ row.label }}</span><strong>{{ row.price|floatformat:"-2" }} ₪</strong></li>
+{% endfor %}
 </ul>
+{% endif %}
 
 <p class="text-note">
   רוצים להאריך? אפשר לתאם איתנו בטלפון רכיבה ארוכה יותר<br>

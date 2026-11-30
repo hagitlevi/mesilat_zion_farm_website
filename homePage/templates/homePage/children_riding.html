@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block specific_title %}רכיבת ילדים על סוסים | מסילת ציון, ליד בית שמש ושער הגיא{% endblock %}
-{% block meta_description %}רכיבת ילדים על סוסים במסילת ציון, ליד בית שמש ושער הגיא. 10 דקות רכיבה בשטח פתוח בליווי צמוד של מדריך מקצועי, 50 ₪ בלבד.{% endblock %}
+{% block meta_description %}רכיבת ילדים על סוסים במסילת ציון, ליד בית שמש ושער הגיא. 10 דקות רכיבה בשטח פתוח בליווי צמוד של מדריך מקצועי, {{ activity.price|floatformat:"-2" }} ₪ בלבד.{% endblock %}
 
 {% block image_src %}{% static 'homePage/images/children-riding.jpg' %}{% endblock %}
 
@@ -37,7 +37,7 @@
 
 <ul class="price-list">
   <li><span>משך הפעילות</span><strong>10 דקות</strong></li>
-  <li><span>מחיר</span><strong>50 ₪</strong></li>
+  <li><span>מחיר</span><strong>{{ activity.price|floatformat:"-2" }} ₪</strong></li>
 </ul>
 
 <p class="text-note">הרכיבה בשטח הפתוח – לא במגרש סגור!</p>

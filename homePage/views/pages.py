@@ -12,6 +12,23 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+DURATION_LABELS = {10: "10 דקות", 30: "חצי שעה", 45: "45 דקות", 60: "שעה", 90: "שעה וחצי", 120: "שעתיים"}
+
+
+def _duration_label(minutes):
+  return DURATION_LABELS.get(minutes, f"{minutes} דקות")
+
+
+def _price_rows(qs, multiplier=1, label=None):
+  """שורות מחיר לתצוגה בדף הפעילות — תמיד מה-DB, רק פעילויות פעילות.
+  multiplier: למשל 2 ברכיבה זוגית (ה-DB שומר מחיר לאדם, הדף מציג לזוג).
+  label: פונקציה שמקבלת Activity ומחזירה את הטקסט לשורה (ברירת מחדל: משך הזמן)."""
+  label = label or (lambda a: _duration_label(a.duration_minutes))
+  return [
+    {"label": label(a), "price": a.price * multiplier}
+    for a in qs.filter(is_active=True).order_by("duration_minutes", "id")
+  ]
+
 def home(request):
   """דף הבית - מציג שעות פעילות, ביקורות אחרונות, ומידע כללי"""
   logger.debug("home view called")
@@ -86,10 +103,23 @@ def couple_riding_view(request):
   price_min = price_range['min_price'] * 2 if price_range['min_price'] is not None else None
   price_max = price_range['max_price'] * 2 if price_range['max_price'] is not None else None
 
+  couple_qs = Activity.objects.filter(name="רכיבה זוגית")
+  day_rows = _price_rows(couple_qs.filter(activity_type="couple"), multiplier=2)
+  special_rows = (
+    _price_rows(couple_qs.filter(activity_type="couple_picnic"), multiplier=2,
+                label=lambda a: f"{_duration_label(a.duration_minutes)} עם פיקניק")
+    + _price_rows(couple_qs.filter(activity_type="couple_sunrise"), multiplier=2,
+                  label=lambda a: f"רכיבת זריחה — {_duration_label(a.duration_minutes)}")
+    + _price_rows(couple_qs.filter(activity_type="couple_night"), multiplier=2,
+                  label=lambda a: f"רכיבת לילה — {_duration_label(a.duration_minutes)}")
+  )
+
   return render(request, 'homePage/couple_riding.html', {
     'activity': activity,
     'price_min': price_min,
     'price_max': price_max,
+    'day_rows': day_rows,
+    'special_rows': special_rows,
   })
 
 def group_riding_view(request):
@@ -101,12 +131,13 @@ def group_riding_view(request):
   if not activity:
     raise Http404("לא נמצאה פעילות 'רכיבת שטח'")
 
-  price_range = qs.aggregate(min_price=Min('price'), max_price=Max('price'))
+  price_range = qs.filter(is_active=True).aggregate(min_price=Min('price'), max_price=Max('price'))
 
   return render(request, 'homePage/group_riding.html', {
     'activity': activity,
     'price_min': price_range['min_price'],
     'price_max': price_range['max_price'],
+    'price_rows': _price_rows(qs),
   })
 
 def carriage_trip_view(request):
@@ -118,12 +149,13 @@ def carriage_trip_view(request):
   if not activity:
     raise Http404("לא נמצאה פעילות 'טיול כירכרה'")
 
-  price_range = qs.aggregate(min_price=Min('price'), max_price=Max('price'))
+  price_range = qs.filter(is_active=True).aggregate(min_price=Min('price'), max_price=Max('price'))
 
   return render(request, 'homePage/carriage_trip.html', {
     'activity': activity,
     'price_min': price_range['min_price'],
     'price_max': price_range['max_price'],
+    'price_rows': _price_rows(qs),
   })
 
 def photographs_view(request):
@@ -135,12 +167,13 @@ def photographs_view(request):
   if not activity:
     raise Http404("לא נמצאה פעילות 'צילומים'")
 
-  price_range = qs.aggregate(min_price=Min('price'), max_price=Max('price'))
+  price_range = qs.filter(is_active=True).aggregate(min_price=Min('price'), max_price=Max('price'))
 
   return render(request, 'homePage/photographs.html', {
     'activity': activity,
     'price_min': price_range['min_price'],
     'price_max': price_range['max_price'],
+    'price_rows': _price_rows(qs, label=lambda a: f"עם {a.get_activity_type_display()}"),
   })
 
 def children_riding_view(request):
