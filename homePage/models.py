@@ -35,6 +35,10 @@ class Activity(models.Model):
     price = models.DecimalField(max_digits=6, decimal_places=2, default=0.0)
     activity_type = models.CharField(max_length=20, choices=ACTIVITY_TYPES, default='none')
     duration_minutes = models.IntegerField(choices=[(10, '10 דקות'), (30, '30 דקות'), (45, '45 דקות'), (60, 'שעה'), (90, 'שעה וחצי'), (120, 'שעתיים')], default=30)
+    is_active = models.BooleanField(
+        "פעילה?", default=True,
+        help_text="כיבוי מסתיר את הפעילות מהלקוחות באתר, בלי למחוק אותה ואת ההיסטוריה שלה.",
+    )
 
     class Meta:
         verbose_name = "פעילות"

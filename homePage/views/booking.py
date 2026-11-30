@@ -142,6 +142,10 @@ def booking_form(request):
             qs = qs.filter(activity_type__iexact=VARIANT_TO_TYPE[variant])
 
         # type_options (כמו אצלך)
+        if qs.exists() and not qs.filter(is_active=True).exists():
+            raise Http404("הפעילות אינה זמינה כרגע")
+        qs = qs.filter(is_active=True)
+
         variants = list(qs.values('activity_type', 'price').order_by('activity_type'))
         choices_map = dict(Activity._meta.get_field('activity_type').choices)
         type_options = [{
@@ -286,6 +290,10 @@ def booking_form(request):
             qs = qs.filter(activity_type__icontains="couple_sunrise")
         elif variant == "night":
             qs = qs.filter(activity_type__icontains="couple_night")
+
+    if qs.exists() and not qs.filter(is_active=True).exists():
+        raise Http404("הפעילות אינה זמינה כרגע")
+    qs = qs.filter(is_active=True)
 
     is_couple_day = (activity.name == "רכיבה זוגית" and variant == "day")
     # === בחירת Activity מדויקת להזמנה ===
@@ -559,7 +567,7 @@ def available_appointment_view(request, activity_id):
       apply_window, apply_cutoff = True, True
   else:
     durations = sorted(set(
-      Activity.objects.filter(name=activity.name)
+      Activity.objects.filter(name=activity.name, is_active=True)
       .values_list("duration_minutes", flat=True)
       .distinct()
     )) or [getattr(activity, "duration_minutes", 60)]

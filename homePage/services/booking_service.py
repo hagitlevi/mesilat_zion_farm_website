@@ -430,17 +430,17 @@ def _durations_for_variant(variant: str):
       return sorted(set(qs.values_list("duration_minutes", flat=True)))
 
     if variant == "day":
-      qs = Activity.objects.filter(name="רכיבה זוגית", activity_type__iexact=VARIANT_TO_TYPE["day"])
+      qs = Activity.objects.filter(is_active=True, name="רכיבה זוגית", activity_type__iexact=VARIANT_TO_TYPE["day"])
       mins = distinct_minutes(qs)
       if mins: return mins
-      qs = (Activity.objects.filter(name="רכיבה זוגית", activity_type__icontains="יום")
+      qs = (Activity.objects.filter(is_active=True, name="רכיבה זוגית", activity_type__icontains="יום")
             .exclude(activity_type__icontains="לילה")
             .exclude(activity_type__icontains="זריחה"))
       mins = distinct_minutes(qs)
       return mins or [30, 45, 60, 90, 120]
 
     if variant == "picnic":
-      qs = Activity.objects.filter(
+      qs = Activity.objects.filter(is_active=True, 
         name="רכיבה זוגית",
         activity_type__iexact=VARIANT_TO_TYPE["picnic"]
       )
@@ -449,23 +449,23 @@ def _durations_for_variant(variant: str):
         return mins
 
       # fallback חכם אם כתבו קצת אחרת
-      qs = Activity.objects.filter(name="רכיבה זוגית", activity_type__icontains="פיקניק")
+      qs = Activity.objects.filter(is_active=True, name="רכיבה זוגית", activity_type__icontains="פיקניק")
       mins = distinct_minutes(qs)
       return mins or [120]
 
     if variant == "sunrise":
-      qs = Activity.objects.filter(name="רכיבה זוגית", activity_type__iexact=VARIANT_TO_TYPE["sunrise"])
+      qs = Activity.objects.filter(is_active=True, name="רכיבה זוגית", activity_type__iexact=VARIANT_TO_TYPE["sunrise"])
       mins = distinct_minutes(qs)
       if mins: return mins
-      qs = Activity.objects.filter(name="רכיבה זוגית", activity_type__icontains="זריחה")
+      qs = Activity.objects.filter(is_active=True, name="רכיבה זוגית", activity_type__icontains="זריחה")
       mins = distinct_minutes(qs)
       return mins or [90]
 
     if variant == "night":
-      qs = Activity.objects.filter(name="רכיבה זוגית", activity_type__iexact=VARIANT_TO_TYPE["night"])
+      qs = Activity.objects.filter(is_active=True, name="רכיבה זוגית", activity_type__iexact=VARIANT_TO_TYPE["night"])
       mins = distinct_minutes(qs)
       if mins: return mins
-      qs = Activity.objects.filter(name="רכיבה זוגית", activity_type__icontains="לילה")
+      qs = Activity.objects.filter(is_active=True, name="רכיבה זוגית", activity_type__icontains="לילה")
       mins = distinct_minutes(qs)
       return mins or [90]
 

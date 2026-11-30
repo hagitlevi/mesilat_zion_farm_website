@@ -1623,9 +1623,10 @@ class SiteSettingsAdmin(admin.ModelAdmin):
 
 @admin.register(Activity)
 class ActivityAdmin(admin.ModelAdmin):
-    list_display = ("id", "name", "activity_type", "duration_minutes")
+    list_display = ("id", "name", "activity_type", "duration_minutes", "is_active")
+    list_editable = ("is_active",)
     search_fields = ("name", "description")
-    list_filter = ("activity_type", "duration_minutes")
+    list_filter = ("is_active", "activity_type", "duration_minutes")
     ordering = ("name",)
     list_display_links = ("id", "name")
 

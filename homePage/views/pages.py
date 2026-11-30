@@ -81,7 +81,7 @@ def couple_riding_view(request):
   if not activity:
     raise Http404("לא נמצאה פעילות 'רכיבה זוגית'")
 
-  price_range = Activity.objects.filter(name="רכיבה זוגית").aggregate(min_price=Min('price'), max_price=Max('price'))
+  price_range = Activity.objects.filter(name="רכיבה זוגית", is_active=True).aggregate(min_price=Min('price'), max_price=Max('price'))
   # ה-DB שומר מחיר לאדם; העמוד מציג את הסכום הכולל לזוג (כפול 2)
   price_min = price_range['min_price'] * 2 if price_range['min_price'] is not None else None
   price_max = price_range['max_price'] * 2 if price_range['max_price'] is not None else None
