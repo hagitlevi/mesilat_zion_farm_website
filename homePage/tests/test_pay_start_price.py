@@ -21,13 +21,18 @@ def make(minutes, price, activity_type="couple", **kw):
     )
 
 
-@override_settings(PAYMENT_PROVIDER="mock", RATELIMIT_ENABLE=False)
+@override_settings(PAYMENT_PROVIDER="payplus", RATELIMIT_ENABLE=False)
 @patch("homePage.middleware.get_closure_status", return_value=(False, None))
 class PayStartPriceTamperingTest(TestCase):
     def setUp(self):
         s = SiteSettings.load()
         s.online_booking_enabled = True
         s.save()
+        # לא פונים ל-PayPlus אמיתי: מחזירים קישור מזויף לדף הסליקה
+        link_patch = patch("homePage.views.payment._create_payplus_payment_link",
+                           return_value="https://payplus.example/pay")
+        link_patch.start()
+        self.addCleanup(link_patch.stop)
         self.cheap = make(30, "150")
         self.expensive = make(120, "380")
         self.free_slot = Appointment.objects.create(date=date(2026, 9, 1), time=time(10, 0))
@@ -76,7 +81,7 @@ class PayStartPriceTamperingTest(TestCase):
         self.assertFalse(Payment.objects.exists())
 
 
-@override_settings(PAYMENT_PROVIDER="mock", RATELIMIT_ENABLE=False)
+@override_settings(PAYMENT_PROVIDER="payplus", RATELIMIT_ENABLE=False)
 @patch("homePage.middleware.get_closure_status", return_value=(False, None))
 class PayStartSlotMatchesActivityTest(TestCase):
     """פעילות שמוזמנת חייבת להתאים לסוג התור — כמו בדף בחירת התורים."""
@@ -85,6 +90,11 @@ class PayStartSlotMatchesActivityTest(TestCase):
         s = SiteSettings.load()
         s.online_booking_enabled = True
         s.save()
+        # לא פונים ל-PayPlus אמיתי: מחזירים קישור מזויף לדף הסליקה
+        link_patch = patch("homePage.views.payment._create_payplus_payment_link",
+                           return_value="https://payplus.example/pay")
+        link_patch.start()
+        self.addCleanup(link_patch.stop)
         self.sunrise_group = Activity.objects.create(
             name="רכיבה בזריחה", description="", duration_minutes=90, price=Decimal("350"),
             min_participants=3, max_participants=5,
