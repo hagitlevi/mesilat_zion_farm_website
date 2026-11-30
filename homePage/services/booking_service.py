@@ -420,6 +420,49 @@ def get_rules_for(activity, d):
   # 3) אין כלל – בלי חלון ובלי מגבלות
   return False, 0, None, None
 
+def resolve_priced_activity(name, duration_minutes, activity_type=""):
+    """
+    הפעילות שלפיה מחייבים — נבחרת בשרת לפי שם + משך + סוג, ורק אם היא פעילה.
+    לא סומכים על activity_id שהגיע מהדפדפן (אפשר לשנות אותו ב-DevTools).
+    מחזיר None אם אין התאמה אחת חד-משמעית.
+    """
+    qs = Activity.objects.filter(name=name, duration_minutes=duration_minutes, is_active=True)
+    t = (activity_type or "").strip().lower()
+    if t and t != "none":
+        qs = qs.filter(activity_type__iexact=t)
+    matches = list(qs[:2])
+    return matches[0] if len(matches) == 1 else None
+
+
+# תורים של זריחה/לילה מסומנים בפעילות הזו; רכיבה זוגית בזריחה/בלילה משתמשת בהם
+_COUPLE_TYPE_TO_SLOT_ACTIVITY = {
+    "couple_sunrise": "רכיבה בזריחה",
+    "couple_night": "רכיבת לילה",
+}
+_DEDICATED_SLOT_ACTIVITIES = {"רכיבה בזריחה", "רכיבת לילה"}
+
+
+def appointment_allows_activity(appointment, activity):
+    """
+    האם מותר להזמין את הפעילות על התור הזה — אותם כללים כמו בדף בחירת התורים
+    (available_appointment_view):
+    - רכיבה זוגית בזריחה/בלילה: רק על תור שמשויך ל"רכיבה בזריחה"/"רכיבת לילה".
+    - רכיבה זוגית ביום/פיקניק: רק על תור חופשי (בלי פעילויות משויכות).
+    - רכיבה בזריחה / רכיבת לילה: רק על תור שמשויך אליהן.
+    - כל השאר: תור חופשי, או תור שמשויך לפעילות עצמה.
+    """
+    slot_acts = list(appointment.activities.values_list("id", "name"))
+    slot_ids = {i for i, _ in slot_acts}
+    slot_names = {n for _, n in slot_acts}
+
+    if activity.name == "רכיבה זוגית":
+        target = _COUPLE_TYPE_TO_SLOT_ACTIVITY.get((activity.activity_type or "").lower())
+        return target in slot_names if target else not slot_acts
+    if activity.name in _DEDICATED_SLOT_ACTIVITIES:
+        return activity.id in slot_ids
+    return not slot_acts or activity.id in slot_ids
+
+
 def _durations_for_variant(variant: str):
     """
     משכים לטאב (יום/זריחה/לילה) מתוך 'רכיבה זוגית', עם פולבקים חכמים למקרה של כתיב/רווחים.

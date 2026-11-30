@@ -20,7 +20,7 @@ from django_ratelimit.decorators import ratelimit
 from homePage.utils import assign_unique_ref
 from homePage.services.ntfy_gateway import normalize_phone_il, notify_booking_success
 from homePage.services.receipts import create_receipt_for_payment
-from ..services.booking_service import _finalize_booking_after_payment, _pick_booking_status
+from ..services.booking_service import _finalize_booking_after_payment, _pick_booking_status, resolve_priced_activity, appointment_allows_activity
 from ..views.consent import _has_consent_by_phone, _save_consent_by_phone
 import logging
 
@@ -249,8 +249,11 @@ def pay_start(request):
 
     appointment_id   = request.POST.get("appointment_id")
     activity_id      = request.POST.get("activity_id")
-    duration_minutes = int(request.POST.get("duration_minutes", "60"))
-    participants     = int(request.POST.get("participants", "1"))
+    try:
+        duration_minutes = int(request.POST.get("duration_minutes", "60"))
+        participants     = int(request.POST.get("participants", "1"))
+    except (TypeError, ValueError):
+        return HttpResponseBadRequest("Invalid duration or participants.")
     first_name       = request.POST.get("first_name","")
     last_name        = request.POST.get("last_name","")
     phone            = request.POST.get("phone","")
@@ -277,8 +280,27 @@ def pay_start(request):
             _save_consent_by_phone(request, phone=sid, full_name=full_name)
 
 
-    # מחיר מחושב בשרת לפי מחיר הפעילות ב-DB
-    activity = get_object_or_404(Activity, id=activity_id)
+    # מחיר מחושב בשרת לפי מחיר הפעילות ב-DB.
+    # activity_id מהטופס משמש רק לזיהוי *שם* הפעילות; הפעילות שלפיה מחייבים
+    # נבחרת מחדש לפי שם + משך + סוג, ורק אם היא פעילה — כך שינוי ה-ID בדפדפן לא משנה את המחיר.
+    posted_activity = get_object_or_404(Activity, id=activity_id)
+    activity = resolve_priced_activity(
+        posted_activity.name, duration_minutes, request.POST.get("activity_type"),
+    )
+    appointment = Appointment.objects.filter(id=appointment_id).first() if str(appointment_id or "").isdigit() else None
+    if (
+        activity is None
+        or appointment is None
+        or not (activity.min_participants <= participants <= activity.max_participants)
+        or not appointment_allows_activity(appointment, activity)
+    ):
+        logger.warning(
+            "pay_start: rejected booking — appointment %s, posted activity #%s, duration %s, type %r, participants %s",
+            appointment_id, activity_id, duration_minutes, request.POST.get("activity_type"), participants,
+        )
+        messages.error(request, "הפעילות שנבחרה אינה זמינה כרגע. נא לבחור מחדש.")
+        return redirect("home")
+    activity_id = activity.id
     full_amount = float(activity.price)
     if activity.name != "טיול כרכרה":
         full_amount =  full_amount * int(participants)
