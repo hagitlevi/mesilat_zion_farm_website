@@ -2365,7 +2365,8 @@ class BookingAdmin(admin.ModelAdmin):
             return False, f"שגיאה: {e}"
 
     def has_add_permission(self, request):
-        return True
+        from .middleware import is_read_only_accountant
+        return not is_read_only_accountant(request.user)
 
     def add_view(self, request, form_url="", extra_context=None):
         return redirect(reverse("admin:homePage_appointment_book"))
@@ -3913,20 +3914,32 @@ class ReceiptToMonthFilter(_ReceiptMonthFilter):
     _is_end = True
 
 
+from .middleware import ACCOUNTANT_CAN_DOWNLOAD_PDF, is_read_only_accountant  # noqa: E402
+
+
 @admin.register(Receipt)
 class ReceiptAdmin(admin.ModelAdmin):
     """קבלות נוצרות אוטומטית עם תשלום PayPlus מוצלח, או ידנית דרך 'הנפקת קבלה ידנית' (לתשלומי
     מזומן/ביט/פייבוקס/העברה/שיק). בשני המקרים אי אפשר לערוך/למחוק אחרי היצירה, כדי לשמור על אי-הפיכות."""
     list_display = ("receipt_number", "customer_name", "customer_email", "get_payment_method_display", "amount", "created_at", "is_void")
-    list_filter = (ReceiptFromMonthFilter, ReceiptToMonthFilter, "is_void")
+    list_filter = (ReceiptFromMonthFilter, ReceiptToMonthFilter, "payment_method", "is_void")
     search_fields = ("receipt_number", "customer_name", "customer_email")
+
+    def get_actions(self, request):
+        actions = super().get_actions(request)
+        if is_read_only_accountant(request.user):
+            # מנהלת חשבונות: לכל היותר הורדת PDF — בלי ביטול קבלה / שליחה חוזרת במייל.
+            # כרגע גם ההורדה חסומה (ACCOUNTANT_CAN_DOWNLOAD_PDF), ואז אין לה פעולות בכלל.
+            allowed = {"download_pdf"} if ACCOUNTANT_CAN_DOWNLOAD_PDF else set()
+            actions = {k: v for k, v in actions.items() if k in allowed}
+        return actions
     actions = ("download_pdf", "mark_void", "unmark_void", "resend_receipt_email")
 
     def has_add_permission(self, request):
         # True רק כדי שכפתור/קישור "הוספה" יופיע בעמודי האדמין (כמו בכל מודל אחר) —
         # בפועל add_view למטה מפנה לטופס "הנפקת קבלה ידנית" ולא לטופס ברירת המחדל,
         # כדי לשמור על אותה ולידציה/מספור כמו תמיד.
-        return True
+        return not is_read_only_accountant(request.user)
 
     def add_view(self, request, form_url="", extra_context=None):
         return redirect(reverse("admin:homePage_receipt_create"))
@@ -3942,7 +3955,8 @@ class ReceiptAdmin(admin.ModelAdmin):
         # True (בניגוד למה שהשם מרמז) רק כדי לאפשר גישה לעמוד הקבלה עם כפתור "שמירה" —
         # get_readonly_fields למטה הופך את כל השדות חוץ מ-customer_email לבלתי-ניתנים
         # לעריכה, כך שבפועל אי אפשר לשנות שום דבר בקבלה מלבד כתובת המייל.
-        return True
+        # מנהלת חשבונות: False → עמוד הקבלה נפתח לצפייה בלבד, בלי כפתור שמירה.
+        return not is_read_only_accountant(request.user)
 
     def has_delete_permission(self, request, obj=None):
         return False
