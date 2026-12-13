@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="utf-8">
+    {# הדפדפן מציע את הכותרת כשם הקובץ בשמירה כ-PDF #}
+    <title>{{ file_title }}</title>
+    <style>
+      {% include "homePage/_receipt_pdf_style.css" %}
+
+      /* ─── מסך: סרגל עם כפתור + קבלות כדפים על רקע אפור ─── */
+      @media screen {
+        body { background: #ece7df; margin: 0; padding: 0 0 40px; }
+        .toolbar {
+          position: sticky; top: 0; z-index: 100;
+          background: #fff; border-bottom: 3px solid #8b5e34;
+          padding: 18px 24px; text-align: center;
+          box-shadow: 0 2px 8px rgba(0,0,0,.08);
+        }
+        .toolbar h1 { margin: 0 0 6px; font-size: 22px; color: #6b4423; }
+        .toolbar .count { color: #6b5a48; margin-bottom: 14px; font-size: 15px; }
+        .save-btn {
+          font: inherit; font-size: 22px; font-weight: 700; cursor: pointer;
+          background: #2e7d32; color: #fff; border: 0; border-radius: 10px;
+          padding: 14px 40px;
+        }
+        .save-btn:hover { background: #256528; }
+        .steps {
+          margin: 16px auto 0; max-width: 620px; text-align: right;
+          background: #fbf6ee; border: 1px solid #e6d8c3; border-radius: 8px;
+          padding: 12px 18px; font-size: 15px; line-height: 1.8;
+        }
+        .steps b { color: #2e7d32; }
+        .back { display: inline-block; margin-top: 12px; color: #6b4423; }
+        .receipt {
+          background: #fff; width: 210mm; min-height: 297mm; box-sizing: border-box;
+          margin: 24px auto 0; padding: 20mm 16mm 20mm 10mm;
+          box-shadow: 0 2px 10px rgba(0,0,0,.12);
+        }
+      }
+
+      /* ─── הדפסה / שמירה כ-PDF ─── */
+      /* margin 0 מבטל את הכותרות של הדפדפן (כתובת האתר, תאריך) — את השוליים נותן ה-padding */
+      @page { size: A4; margin: 0; }
+      @media print {
+        .toolbar { display: none !important; }
+        body { margin: 0; }
+        .receipt { padding: 20mm 16mm 20mm 10mm; box-sizing: border-box; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="toolbar">
+      <h1>שמירת קבלות כ-PDF</h1>
+      <div class="count">{{ receipts|length }} קבלות מוכנות · שם הקובץ: {{ file_title }}</div>
+      <button type="button" class="save-btn" onclick="window.print()">שמירת הקבלות כ-PDF</button>
+      <div class="steps">
+        1. לוחצים על הכפתור הירוק למעלה.<br>
+        2. בחלון שנפתח, בשדה <b>"יעד"</b> בוחרים <b>"שמירה כ-PDF"</b>.<br>
+        3. לוחצים <b>"שמירה"</b> ובוחרים איפה לשמור את הקובץ.
+      </div>
+      <a class="back" href="{{ back_url }}">→ חזרה לרשימת הקבלות</a>
+    </div>
+
+    {% for receipt in receipts %}
+      {% include "homePage/_receipt_pdf_body.html" %}
+    {% endfor %}
+  </body>
+</html>

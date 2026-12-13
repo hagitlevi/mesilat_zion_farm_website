@@ -70,11 +70,11 @@ class AccountantReadOnlyMiddleware:
     לא סומכים רק על הרשאות Django, כי חלק מהמסכים המותאמים באדמין (אשף הזמנה,
     סימון כשולם, הנפקת קבלה וכו') בודקים רק is_staff. כל כתובת אדמין שלא ברשימה → 403.
     מותר: דף הבית של האדמין, רשימת הקבלות (כולל פילטרים וחיפוש), צפייה בקבלה,
-    הורדת PDF (כפתור או פעולת "download_pdf" מהרשימה), התנתקות ושינוי סיסמה.
+    שמירת קבלות כ-PDF דרך הדפדפן (פעולת "print_receipts"), התנתקות ושינוי סיסמה.
     """
 
     _OPEN_PATHS = {"", "login/", "logout/", "password_change/", "password_change/done/", "jsi18n/"}
-    _RECEIPT_READ = re.compile(r"^homePage/receipt/(?:\d+/change/)?$")
+    _RECEIPT_READ = re.compile(r"^homePage/receipt/(?:\d+/change/|print/)?$")
     _RECEIPT_DOWNLOAD = re.compile(r"^homePage/receipt/\d+/download/$")
 
     def __init__(self, get_response):
@@ -96,11 +96,10 @@ class AccountantReadOnlyMiddleware:
             return False
         if request.method in ("GET", "HEAD"):
             return True
-        # POST מותר רק להורדת PDF מתוך רשימת הקבלות (פעולת admin)
+        # POST מותר רק לפעולת השמירה כ-PDF דרך הדפדפן מתוך רשימת הקבלות
         return (
-            ACCOUNTANT_CAN_DOWNLOAD_PDF
-            and request.method == "POST"
+            request.method == "POST"
             and rest == "homePage/receipt/"
-            and request.POST.get("action") == "download_pdf"
+            and request.POST.get("action") == "print_receipts"
         )
 

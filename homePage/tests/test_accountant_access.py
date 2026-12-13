@@ -34,8 +34,9 @@ class AccountantAccessTest(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertNotContains(resp, 'name="_save"')
 
-    def test_no_actions_are_offered_while_pdf_download_is_blocked(self):
+    def test_only_browser_pdf_action_is_offered(self):
         resp = self.client.get(reverse("admin:homePage_receipt_changelist"))
+        self.assertContains(resp, 'value="print_receipts"')
         self.assertNotContains(resp, 'value="download_pdf"')
         self.assertNotContains(resp, 'value="mark_void"')
         self.assertNotContains(resp, 'value="resend_receipt_email"')
@@ -45,6 +46,22 @@ class AccountantAccessTest(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, reverse("admin:homePage_receipt_changelist"))
         self.assertNotContains(resp, reverse("admin:homePage_booking_changelist"))
+
+    def test_can_open_print_page_for_selected_receipts(self):
+        resp = self.client.post(reverse("admin:homePage_receipt_changelist"), {
+            "action": "print_receipts", "_selected_action": [self.receipt.pk],
+        })
+        self.assertRedirects(resp, reverse("admin:homePage_receipt_print"), fetch_redirect_response=False)
+
+        page = self.client.get(reverse("admin:homePage_receipt_print"))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "A-999001")
+        self.assertContains(page, "window.print()")
+        self.assertContains(page, "<title>קבלה_A-999001</title>")
+
+    def test_print_page_without_selection_goes_back_to_list(self):
+        resp = self.client.get(reverse("admin:homePage_receipt_print"))
+        self.assertRedirects(resp, reverse("admin:homePage_receipt_changelist"), fetch_redirect_response=False)
 
     # ─── חסום ───
 
@@ -66,10 +83,6 @@ class AccountantAccessTest(TestCase):
     def test_pdf_download_is_blocked_for_now(self):
         url = reverse("admin:homePage_receipt_download", args=[self.receipt.pk])
         self.assertEqual(self.client.get(url).status_code, 403)
-        resp = self.client.post(reverse("admin:homePage_receipt_changelist"), {
-            "action": "download_pdf", "_selected_action": [self.receipt.pk],
-        })
-        self.assertEqual(resp.status_code, 403)
 
     def test_cannot_issue_receipt(self):
         self.assertEqual(self.client.get(reverse("admin:homePage_receipt_create")).status_code, 403)
@@ -99,3 +112,5 @@ class RegularStaffUnaffectedTest(TestCase):
         self.assertNotEqual(self.client.get(reverse("admin:homePage_appointment_book")).status_code, 403)
         resp = self.client.get(reverse("admin:homePage_receipt_changelist"))
         self.assertContains(resp, 'value="mark_void"')
+        self.assertContains(resp, 'value="print_receipts"')
+        self.assertNotContains(resp, 'value="download_pdf"')  # ההורדה הישנה (יצירת PDF בשרת) הוסרה

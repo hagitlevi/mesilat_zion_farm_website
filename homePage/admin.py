@@ -1,15 +1,13 @@
 from django.contrib import admin
-import io
 import json
 import logging
-import zipfile
 from .models import (
     Activity, Appointment, CustomSchedule, Booking, SiteReview, GoogleReview,
     CancellationRequest, TermsConsent, ScheduleBoard, Weekday,
     BusinessHours, ActivityRule, Instructor, TreatmentSession,
     MonthlySummary, Payment, Receipt, PhoneOnlyDate,
 )
-from homePage.services.receipts import render_receipt_pdf, render_receipts_pdf, create_manual_receipt, send_manual_receipt_email
+from homePage.services.receipts import render_receipt_pdf, create_manual_receipt, send_manual_receipt_email
 from homePage.services.ntfy_gateway import (
     format_session_sms, format_booking_sms, send_treatment_email,
     send_booking_email, get_treatment_amount_nis, ltr_text,
@@ -3880,7 +3878,7 @@ class PaymentAdmin(admin.ModelAdmin):
 
 
 logger = logging.getLogger(__name__)
-_RECEIPTS_PER_PDF = 50  # ריבוי קבלות ב-PDF אחד מחניק את ה-CPU/זיכרון של השרת
+_RECEIPTS_PER_PRINT = 400  # עמוד הדפסה בדפדפן — מעל זה הדפדפן עצמו נהיה איטי
 
 
 class _ReceiptMonthFilter(admin.SimpleListFilter):
@@ -3928,12 +3926,11 @@ class ReceiptAdmin(admin.ModelAdmin):
     def get_actions(self, request):
         actions = super().get_actions(request)
         if is_read_only_accountant(request.user):
-            # מנהלת חשבונות: לכל היותר הורדת PDF — בלי ביטול קבלה / שליחה חוזרת במייל.
-            # כרגע גם ההורדה חסומה (ACCOUNTANT_CAN_DOWNLOAD_PDF), ואז אין לה פעולות בכלל.
-            allowed = {"download_pdf"} if ACCOUNTANT_CAN_DOWNLOAD_PDF else set()
+            # מנהלת חשבונות: רק שמירה כ-PDF דרך הדפדפן — בלי ביטול קבלה / שליחה חוזרת במייל.
+            allowed = {"print_receipts"}
             actions = {k: v for k, v in actions.items() if k in allowed}
         return actions
-    actions = ("download_pdf", "mark_void", "unmark_void", "resend_receipt_email")
+    actions = ("print_receipts", "mark_void", "unmark_void", "resend_receipt_email")
 
     def has_add_permission(self, request):
         # True רק כדי שכפתור/קישור "הוספה" יופיע בעמודי האדמין (כמו בכל מודל אחר) —
@@ -3969,6 +3966,7 @@ class ReceiptAdmin(admin.ModelAdmin):
         extra = [
             path("create/", self.admin_site.admin_view(self.issue_receipt_view), name="homePage_receipt_create"),
             path("<int:pk>/download/", self.admin_site.admin_view(self.download_pdf_direct), name="homePage_receipt_download"),
+            path("print/", self.admin_site.admin_view(self.print_view), name="homePage_receipt_print"),
         ]
         return extra + urls
 
@@ -4046,45 +4044,48 @@ class ReceiptAdmin(admin.ModelAdmin):
         response["Content-Disposition"] = f'attachment; filename="{receipt.receipt_number}.pdf"'
         return response
 
-    def download_pdf(self, request, queryset):
-        if queryset.count() == 1:
-            receipt = queryset.first()
-            try:
-                pdf_bytes = render_receipt_pdf(receipt)
-            except Exception:
-                logger.exception("receipt PDF download failed")
-                self.message_user(request, "יצירת ה-PDF נכשלה", level=messages.ERROR)
-                return
-            filename = f"{receipt.receipt_number}.pdf"
+    # ─── שמירה כ-PDF דרך הדפדפן ───
+    # השרת מחזיר רק HTML (קל), והדפדפן של המשתמשת מייצר את ה-PDF — כך השרת לא נתקע
+    # גם על הרבה קבלות, ולא שומרים שום קובץ בשרת.
+
+    @admin.action(description="שמירת הקבלות שנבחרו כ-PDF")
+    def print_receipts(self, request, queryset):
+        ids = list(queryset.order_by("pk").values_list("pk", flat=True))
+        if len(ids) > _RECEIPTS_PER_PRINT:
+            self.message_user(
+                request,
+                f"אפשר להכין עד {_RECEIPTS_PER_PRINT} קבלות בכל פעם. נא לצמצם את הבחירה (למשל לפי חודש).",
+                level=messages.WARNING,
+            )
+            return None
+        request.session["receipt_print_ids"] = ids
+        return redirect(reverse("admin:homePage_receipt_print"))
+
+    def print_view(self, request):
+        from django.templatetags.static import static
+
+        ids = request.session.get("receipt_print_ids") or []
+        receipts = list(Receipt.objects.filter(pk__in=ids).order_by("pk"))
+        if not receipts:
+            self.message_user(request, "לא נבחרו קבלות. סמנו קבלות ברשימה ובחרו 'שמירת הקבלות שנבחרו כ-PDF'.")
+            return redirect(reverse("admin:homePage_receipt_changelist"))
+
+        # שם הקובץ שהדפדפן יציע = כותרת העמוד
+        months = {timezone.localtime(r.created_at).strftime("%Y-%m") for r in receipts}
+        if len(receipts) == 1:
+            file_title = f"קבלה_{receipts[0].receipt_number}"
+        elif len(months) == 1:
+            file_title = f"קבלות_{months.pop()}"
         else:
-            receipts = list(queryset.order_by("pk"))
-            if len(receipts) <= _RECEIPTS_PER_PDF:
-                try:
-                    pdf_bytes = render_receipts_pdf(receipts)
-                except Exception:
-                    logger.exception("receipt PDF download failed")
-                    self.message_user(request, "יצירת ה-PDF נכשלה", level=messages.ERROR)
-                    return
-                filename = f"קבלות_{timezone.localdate().isoformat()}.pdf"
-            else:
-                chunks = [receipts[i:i + _RECEIPTS_PER_PDF] for i in range(0, len(receipts), _RECEIPTS_PER_PDF)]
-                buf = io.BytesIO()
-                try:
-                    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as zf:
-                        for n, chunk in enumerate(chunks, 1):
-                            zf.writestr(f"קבלות_{n}.pdf", render_receipts_pdf(chunk))
-                except Exception:
-                    logger.exception("receipt PDF download failed")
-                    self.message_user(request, "יצירת ה-PDF נכשלה", level=messages.ERROR)
-                    return
-                self.message_user(request, f"ירדו {len(chunks)} קבצי PDF (עד {_RECEIPTS_PER_PDF} קבלות בכל קובץ), ארוזים ב-ZIP אחד.")
-                response = HttpResponse(buf.getvalue(), content_type="application/zip")
-                response["Content-Disposition"] = f'attachment; filename="receipts_{timezone.localdate().isoformat()}_{len(chunks)}_files.zip"'
-                return response
-        response = HttpResponse(pdf_bytes, content_type="application/pdf")
-        response["Content-Disposition"] = f'attachment; filename="{filename}"'
-        return response
-    download_pdf.short_description = "הורדת קבלה/קבלות שנבחרו כ-PDF אחד"
+            file_title = f"קבלות_{receipts[0].receipt_number}_עד_{receipts[-1].receipt_number}"
+
+        return render(request, "homePage/receipt_print.html", {
+            "receipts": receipts,
+            "file_title": file_title,
+            "logo_uri": static("homePage/images/logo.png"),
+            "signature_uri": static("homePage/images/sign.png"),
+            "back_url": reverse("admin:homePage_receipt_changelist"),
+        })
 
     def mark_void(self, request, queryset):
         # לא מוחקים ולא נוגעים במספור — רק מסמנים כמבוטלת, כדי לשמור רצף מספרים תקין.
