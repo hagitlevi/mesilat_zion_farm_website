@@ -18,6 +18,10 @@ from django.utils import timezone
 from homePage.models import Receipt
 
 _NUMBER_RE = re.compile(r"A-(\d+)")
+
+# כבוי זמנית: אמצעי התשלום לא מופיע בקובץ ה-Excel (לא בעמודה ולא בגיליון הסיכום).
+# להחזרה — לשנות ל-True.
+EXCEL_INCLUDE_PAYMENT_METHOD = False
 _MONTHS_HE = ["", "ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי",
               "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"]
 
@@ -116,6 +120,8 @@ def build_receipt_report_xlsx(report: ReceiptReport) -> bytes:
     ws.sheet_view.rightToLeft = True
     headers = ["מס' קבלה", "תאריך הנפקה", "שעה", "סכום", "שם לקוח", "תיאור", "אמצעי תשלום", "סטטוס"]
     widths = [14, 14, 8, 13, 24, 40, 15, 11]
+    if not EXCEL_INCLUDE_PAYMENT_METHOD:
+        del headers[6], widths[6]
     ws.append(headers)
     for col, w in enumerate(widths, 1):
         cell = ws.cell(row=1, column=col)
@@ -125,11 +131,14 @@ def build_receipt_report_xlsx(report: ReceiptReport) -> bytes:
 
     for r in report.receipts:
         local = timezone.localtime(r.created_at)
-        ws.append([
+        values = [
             r.receipt_number, local.date(), local.time().replace(second=0, microsecond=0), float(r.amount),
             r.customer_name, _receipt_description(r), r.get_payment_method_display(),
             "מבוטלת" if r.is_void else "תקפה",
-        ])
+        ]
+        if not EXCEL_INCLUDE_PAYMENT_METHOD:
+            del values[6]
+        ws.append(values)
         row = ws.max_row
         ws.cell(row=row, column=2).number_format = "dd/mm/yyyy"
         ws.cell(row=row, column=3).number_format = "hh:mm"
@@ -187,7 +196,7 @@ def build_receipt_report_xlsx(report: ReceiptReport) -> bytes:
         pair("טווח מספרי קבלות", f"{report.first_number} – {report.last_number}")
     pair("מספרים חסרים ברצף", ", ".join(report.missing_numbers) if report.missing_numbers else "אין")
 
-    if report.by_method:
+    if report.by_method and EXCEL_INCLUDE_PAYMENT_METHOD:
         s.append([])
         title("לפי אמצעי תשלום (תקפות)")
         s.append(["אמצעי תשלום", "קבלות", "סכום"])

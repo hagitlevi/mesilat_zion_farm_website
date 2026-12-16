@@ -100,12 +100,15 @@ class ReceiptReportTest(TestCase):
         wb = load_workbook(io.BytesIO(build_receipt_report_xlsx(r)))
         ws = wb["קבלות"]
         self.assertTrue(ws.sheet_view.rightToLeft)
+        header = [c.value for c in ws[1]]
+        status = header.index("סטטוס")
+        self.assertNotIn("אמצעי תשלום", header)  # כבוי זמנית (EXCEL_INCLUDE_PAYMENT_METHOD)
         rows = list(ws.iter_rows(min_row=2, max_row=1 + r.total_count, values_only=True))
         self.assertEqual({row[0] for row in rows}, {self.a.receipt_number, self.b.receipt_number, self.void.receipt_number})
         row_290 = next(row for row in rows if row[3] == 290)
         self.assertEqual(row_290[1].date(), date(2026, 11, 3))
-        self.assertEqual(row_290[7], "תקפה")
-        self.assertIn("מבוטלת", [row[7] for row in rows])
+        self.assertEqual(row_290[status], "תקפה")
+        self.assertIn("מבוטלת", [row[status] for row in rows])
         self.assertIn("סיכום", wb.sheetnames)
 
 
