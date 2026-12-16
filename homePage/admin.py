@@ -23,7 +23,7 @@ from datetime import datetime, date as ddate, time as dtime, timedelta
 from django.template.response import TemplateResponse
 from django.urls import path,reverse
 from django.contrib.admin.actions import delete_selected
-from decimal import Decimal , ROUND_HALF_UP
+from decimal import Decimal , ROUND_HALF_UP, InvalidOperation
 from django.http import JsonResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404
 from django.core.exceptions import ValidationError
@@ -3915,13 +3915,64 @@ class ReceiptToMonthFilter(_ReceiptMonthFilter):
 from .middleware import ACCOUNTANT_CAN_DOWNLOAD_PDF, is_read_only_accountant  # noqa: E402
 
 
+class ReceiptPaymentMethodFilter(admin.ChoicesFieldListFilter):
+    """הפילטר הרגיל של Django לפי אמצעי תשלום, רק עם כותרת בעברית (לשדה במודל אין verbose_name)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.title = "אמצעי תשלום"
+
+
 @admin.register(Receipt)
 class ReceiptAdmin(admin.ModelAdmin):
     """קבלות נוצרות אוטומטית עם תשלום PayPlus מוצלח, או ידנית דרך 'הנפקת קבלה ידנית' (לתשלומי
     מזומן/ביט/פייבוקס/העברה/שיק). בשני המקרים אי אפשר לערוך/למחוק אחרי היצירה, כדי לשמור על אי-הפיכות."""
-    list_display = ("receipt_number", "customer_name", "customer_email", "get_payment_method_display", "amount", "created_at", "is_void")
-    list_filter = (ReceiptFromMonthFilter, ReceiptToMonthFilter, "payment_method", "is_void")
+    list_display = ("number_col", "customer_name_col", "customer_email_col", "method_col", "amount_col", "issued_col", "status_col")
+
+    # ─── עמודות ברשימה עם כותרות בעברית (הנתונים עצמם לא משתנים) ───
+    @admin.display(description="מס' קבלה", ordering="receipt_number")
+    def number_col(self, obj):
+        return obj.receipt_number
+
+    @admin.display(description="שם לקוח", ordering="customer_name")
+    def customer_name_col(self, obj):
+        return obj.customer_name
+
+    @admin.display(description="מייל", ordering="customer_email")
+    def customer_email_col(self, obj):
+        return obj.customer_email
+
+    @admin.display(description="אמצעי תשלום", ordering="payment_method")
+    def method_col(self, obj):
+        return obj.get_payment_method_display()
+
+    @admin.display(description="סכום", ordering="amount")
+    def amount_col(self, obj):
+        return f"₪{obj.amount:,.2f}"
+
+    @admin.display(description="תאריך הנפקה", ordering="created_at")
+    def issued_col(self, obj):
+        return timezone.localtime(obj.created_at).strftime("%d.%m.%Y %H:%M")
+
+    @admin.display(description="סטטוס", ordering="is_void")
+    def status_col(self, obj):
+        if obj.is_void:
+            return format_html('<span style="color:#c62828;font-weight:700">{}</span>', "מבוטלת")
+        return "תקפה"
+    list_filter = (ReceiptFromMonthFilter, ReceiptToMonthFilter, ("payment_method", ReceiptPaymentMethodFilter), "is_void")
     search_fields = ("receipt_number", "customer_name", "customer_email")
+    search_help_text = "חיפוש לפי מס' קבלה, שם לקוח, מייל או סכום (למשל 290)"
+    change_list_template = "admin/homePage/receipt_changelist.html"
+
+    def get_search_results(self, request, queryset, search_term):
+        """בנוסף לחיפוש הרגיל: אם הוקלד מספר (למשל 290 או 290.50), מוצאים גם קבלות בסכום הזה בדיוק."""
+        results, may_have_duplicates = super().get_search_results(request, queryset, search_term)
+        term = (search_term or "").replace("₪", "").replace(",", "").strip()
+        try:
+            amount = Decimal(term)
+        except (InvalidOperation, ValueError):
+            return results, may_have_duplicates
+        return results | queryset.filter(amount=amount), may_have_duplicates
 
     def get_actions(self, request):
         actions = super().get_actions(request)
@@ -3967,6 +4018,8 @@ class ReceiptAdmin(admin.ModelAdmin):
             path("create/", self.admin_site.admin_view(self.issue_receipt_view), name="homePage_receipt_create"),
             path("<int:pk>/download/", self.admin_site.admin_view(self.download_pdf_direct), name="homePage_receipt_download"),
             path("print/", self.admin_site.admin_view(self.print_view), name="homePage_receipt_print"),
+            path("report/", self.admin_site.admin_view(self.income_report_view), name="homePage_receipt_report"),
+            path("report/excel/", self.admin_site.admin_view(self.income_report_excel), name="homePage_receipt_report_excel"),
         ]
         return extra + urls
 
@@ -4042,6 +4095,70 @@ class ReceiptAdmin(admin.ModelAdmin):
             return redirect(reverse("admin:homePage_receipt_changelist"))
         response = HttpResponse(pdf_bytes, content_type="application/pdf")
         response["Content-Disposition"] = f'attachment; filename="{receipt.receipt_number}.pdf"'
+        return response
+
+    # ─── דוח הכנסות מקבלות לטווח תאריכים (לרואת החשבון) ───
+    # רק קריאה: לא משנה שום קבלה. נספר לפי תאריך ההנפקה; מבוטלות לא נכללות בסכום.
+
+    def _report_dates(self, request):
+        from datetime import date as _date
+
+        today = timezone.localdate()
+
+        def parse(name, default):
+            raw = (request.GET.get(name) or "").strip()
+            if not raw:
+                return default, None
+            try:
+                return _date.fromisoformat(raw), None
+            except ValueError:
+                return default, f"תאריך לא תקין: {raw}"
+
+        date_from, err_from = parse("from", today.replace(day=1))
+        date_to, err_to = parse("to", today)
+        error = err_from or err_to
+        if not error and date_from > date_to:
+            error = "תאריך ההתחלה מאוחר מתאריך הסיום."
+        return date_from, date_to, error
+
+    def income_report_view(self, request):
+        from datetime import timedelta as _td
+        from homePage.services.receipt_report import build_receipt_report
+
+        date_from, date_to, error = self._report_dates(request)
+        today = timezone.localdate()
+        first_this_month = today.replace(day=1)
+        last_month_end = first_this_month - _td(days=1)
+        shortcuts = [
+            ("החודש", first_this_month, today),
+            ("חודש שעבר", last_month_end.replace(day=1), last_month_end),
+            ("מתחילת השנה", today.replace(month=1, day=1), today),
+            ("שנה שעברה", today.replace(year=today.year - 1, month=1, day=1), today.replace(year=today.year - 1, month=12, day=31)),
+        ]
+        return render(request, "homePage/receipt_income_report.html", {
+            "date_from": date_from,
+            "date_to": date_to,
+            "error": error,
+            "report": None if error else build_receipt_report(date_from, date_to),
+            "shortcuts": shortcuts,
+            "generated_at": timezone.localtime(),
+            "back_url": reverse("admin:homePage_receipt_changelist"),
+            "excel_url": reverse("admin:homePage_receipt_report_excel"),
+        })
+
+    def income_report_excel(self, request):
+        from django.utils.http import content_disposition_header
+        from homePage.services.receipt_report import build_receipt_report, build_receipt_report_xlsx
+
+        date_from, date_to, error = self._report_dates(request)
+        if error:
+            self.message_user(request, error, level=messages.ERROR)
+            return redirect(reverse("admin:homePage_receipt_report"))
+        data = build_receipt_report_xlsx(build_receipt_report(date_from, date_to))
+        response = HttpResponse(data, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        response["Content-Disposition"] = content_disposition_header(
+            True, f"קבלות_{date_from:%d-%m-%Y}_עד_{date_to:%d-%m-%Y}.xlsx",
+        )
         return response
 
     # ─── שמירה כ-PDF דרך הדפדפן ───

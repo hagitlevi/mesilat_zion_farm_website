@@ -70,11 +70,12 @@ class AccountantReadOnlyMiddleware:
     לא סומכים רק על הרשאות Django, כי חלק מהמסכים המותאמים באדמין (אשף הזמנה,
     סימון כשולם, הנפקת קבלה וכו') בודקים רק is_staff. כל כתובת אדמין שלא ברשימה → 403.
     מותר: דף הבית של האדמין, רשימת הקבלות (כולל פילטרים וחיפוש), צפייה בקבלה,
-    שמירת קבלות כ-PDF דרך הדפדפן (פעולת "print_receipts"), התנתקות ושינוי סיסמה.
+    שמירת קבלות כ-PDF דרך הדפדפן (פעולת "print_receipts"), דוח הכנסות וייצוא שלו ל-Excel,
+    התנתקות ושינוי סיסמה.
     """
 
     _OPEN_PATHS = {"", "login/", "logout/", "password_change/", "password_change/done/", "jsi18n/"}
-    _RECEIPT_READ = re.compile(r"^homePage/receipt/(?:\d+/change/|print/)?$")
+    _RECEIPT_READ = re.compile(r"^homePage/receipt/(?:\d+/change/|print/|report/|report/excel/)?$")
     _RECEIPT_DOWNLOAD = re.compile(r"^homePage/receipt/\d+/download/$")
 
     def __init__(self, get_response):

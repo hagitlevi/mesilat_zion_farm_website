@@ -706,6 +706,22 @@ class Receipt(models.Model):
         return self.receipt_number or f"Receipt#{self.pk}"
 
 
+class ReceiptCounter(models.Model):
+    """
+    מונה ייעודי למספרי הקבלות (A-000001, A-000002...).
+    המונה מתקדם רק בתוך אותה טרנזקציה שבה הקבלה נשמרת — אם השמירה נכשלת, גם ההתקדמות
+    מתבטלת, כך שלא נוצרים "חורים" ברצף. יש בטבלה שורה אחת בלבד (pk=1).
+    """
+    last_number = models.PositiveIntegerField("מספר הקבלה האחרון שהוקצה", default=0)
+
+    class Meta:
+        verbose_name = "מונה קבלות"
+        verbose_name_plural = "מונה קבלות"
+
+    def __str__(self):
+        return f"A-{self.last_number:06d}"
+
+
 class ScheduleBoard(Appointment):
     class Meta:
         proxy = True

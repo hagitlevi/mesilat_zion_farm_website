@@ -1,25 +1,49 @@
 import logging
-import uuid
+import re
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from django.conf import settings
 from django.contrib.staticfiles import finders
 from django.core.mail import EmailMultiAlternatives
+from django.db import transaction
 from django.template.loader import render_to_string
 
-from homePage.models import Receipt
+from homePage.models import Receipt, ReceiptCounter
 
 logger = logging.getLogger(__name__)
 
 
+def _highest_existing_receipt_number() -> int:
+  highest = 0
+  for number in Receipt.objects.filter(receipt_number__startswith="A-").values_list("receipt_number", flat=True):
+    m = re.fullmatch(r"A-(\d+)", number)
+    if m:
+      highest = max(highest, int(m.group(1)))
+  return highest
+
+
 def _assign_receipt_number(receipt: Receipt) -> None:
-  """שומר את הקבלה פעמיים: שמירה ראשונה עם ערך זמני ייחודי כדי לקבל pk, ואז קביעת
-  receipt_number הסופי (סדרה A- משותפת לקבלות אוטומטיות וידניות כאחד)."""
-  receipt.receipt_number = f"TMP-{uuid.uuid4().hex[:16]}"
-  receipt.save()
-  receipt.receipt_number = f"A-{receipt.pk:06d}"
-  receipt.save(update_fields=["receipt_number"])
+  """מקצה את המספר הבא מהמונה הייעודי (ReceiptCounter) ושומר את הקבלה — הכל בטרנזקציה אחת
+  (סדרה A- משותפת לקבלות אוטומטיות וידניות כאחד).
+  אם השמירה נכשלת, גם קידום המונה מתבטל — כך שקבלה שנכשלה באמצע לא "שורפת" מספר ואין חורים ברצף.
+  select_for_update נועל את שורת המונה, כדי ששתי קבלות שנוצרות באותו רגע לא יקבלו אותו מספר."""
+  with transaction.atomic():
+    counter = ReceiptCounter.objects.select_for_update().filter(pk=1).first()
+    if counter is None:
+      # בדרך כלל השורה נוצרת במיגרציה 0064; זה רק גיבוי
+      ReceiptCounter.objects.create(pk=1, last_number=_highest_existing_receipt_number())
+      counter = ReceiptCounter.objects.select_for_update().get(pk=1)
+
+    number = counter.last_number + 1
+    # הגנה: אם המספר כבר תפוס (למשל קבלה שנוצרה ידנית), מדלגים קדימה — זה לא חור, המספר קיים
+    while Receipt.objects.filter(receipt_number=f"A-{number:06d}").exists():
+      number += 1
+
+    receipt.receipt_number = f"A-{number:06d}"
+    receipt.save()
+    counter.last_number = number
+    counter.save(update_fields=["last_number"])
 
 
 def create_receipt_for_payment(payment, booking) -> Receipt:

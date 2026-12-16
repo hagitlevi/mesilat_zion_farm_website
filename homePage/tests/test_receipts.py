@@ -42,7 +42,8 @@ class CreateReceiptForPaymentTests(TestCase):
         receipt = create_receipt_for_payment(payment, booking)
 
         self.assertTrue(receipt.receipt_number.startswith("A-"))
-        self.assertEqual(receipt.receipt_number, f"A-{receipt.pk:06d}")
+        # המספר מגיע מהמונה הייעודי (ReceiptCounter) ולא מה-id — ראו test_receipt_report.py
+        self.assertRegex(receipt.receipt_number, r"^A-\d{6}$")
         self.assertEqual(receipt.items, [{"description": "רכיבה זוגית", "amount": "250"}])
         self.assertEqual(receipt.customer_name, "ישראל ישראלי")
         self.assertEqual(receipt.customer_email, "test@example.com")

@@ -1,0 +1,168 @@
+{% load money %}<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  {# הדפדפן מציע את הכותרת כשם הקובץ בשמירה כ-PDF #}
+  <title>דוח_הכנסות_{{ date_from|date:"d-m-Y" }}_עד_{{ date_to|date:"d-m-Y" }}</title>
+  <style>
+    body { font-family: "Noto Sans Hebrew", Arial, sans-serif; color: #2b2117; margin: 0; direction: rtl; font-size: 14px; }
+
+    /* ─── סרגל עליון (מסך בלבד) ─── */
+    .toolbar { background: #fff; border-bottom: 3px solid #8b5e34; padding: 16px 24px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+    .toolbar h1 { margin: 0 0 12px; font-size: 22px; color: #6b4423; }
+    .toolbar form { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+    .toolbar label { display: flex; flex-direction: column; font-size: 13px; color: #6b5a48; gap: 4px; }
+    .toolbar input[type=date] { font: inherit; padding: 6px 8px; border: 1px solid #cdbba0; border-radius: 6px; }
+    .btn { font: inherit; font-weight: 700; border: 0; border-radius: 8px; padding: 9px 18px; cursor: pointer; text-decoration: none; display: inline-block; }
+    .btn-show { background: #8b5e34; color: #fff; }
+    .btn-pdf { background: #2e7d32; color: #fff; font-size: 16px; }
+    .btn-xlsx { background: #1d6f42; color: #fff; font-size: 16px; }
+    .shortcuts { margin-top: 10px; font-size: 13px; }
+    .shortcuts a { color: #6b4423; margin-left: 14px; }
+    .actions { margin-top: 14px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .back { color: #6b4423; margin-right: auto; }
+    .error { margin: 16px 24px; background: #fdecea; border: 1px solid #f5c2bd; color: #8a1c12; padding: 10px 14px; border-radius: 8px; }
+
+    /* ─── הדוח ─── */
+    .page { background: #fff; max-width: 210mm; margin: 24px auto; padding: 18mm 16mm; box-sizing: border-box; box-shadow: 0 2px 10px rgba(0,0,0,.12); }
+    .head { display: flex; justify-content: space-between; border-bottom: 2px solid #8b5e34; padding-bottom: 10px; margin-bottom: 16px; }
+    .head h2 { margin: 0; font-size: 22px; color: #6b4423; }
+    .muted { color: #7a6a58; font-size: 13px; }
+    .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 18px; }
+    .card { border: 1px solid #e6d8c3; border-radius: 8px; padding: 10px 12px; background: #fbf7f0; text-align: center; }
+    .card .n { font-size: 20px; font-weight: 700; }
+    .card.main { background: #eef6ee; border-color: #b9dcbb; }
+    .card.main .n { color: #1d6f42; font-size: 24px; }
+    h3 { font-size: 15px; color: #6b4423; margin: 18px 0 6px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { background: #f1e6d3; text-align: right; padding: 5px 8px; font-weight: 600; }
+    td { padding: 4px 8px; border-bottom: 1px solid #eee3d2; }
+    td.num { white-space: nowrap; }
+    tr.void td { color: #a99a88; text-decoration: line-through; }
+    tr.void td.status { text-decoration: none; font-style: italic; }
+    tfoot td { font-weight: 700; border-top: 2px solid #cdbba0; }
+    .ok { background: #eef6ee; border: 1px solid #b9dcbb; color: #1d6f42; padding: 8px 12px; border-radius: 8px; }
+    .warn { background: #fdecea; border: 2px solid #e57368; color: #8a1c12; padding: 10px 14px; border-radius: 8px; }
+    .warn b { display: block; margin-bottom: 4px; }
+
+    @media screen { body { background: #ece7df; } }
+    @page { size: A4; margin: 0; }
+    @media print {
+      .toolbar, .error { display: none !important; }
+      .page { box-shadow: none; margin: 0; max-width: none; }
+      tr { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <h1>דוח הכנסות מקבלות</h1>
+    <form method="get">
+      <label>מתאריך <input type="date" name="from" value="{{ date_from|date:'Y-m-d' }}" required></label>
+      <label>עד תאריך (כולל) <input type="date" name="to" value="{{ date_to|date:'Y-m-d' }}" required></label>
+      <button type="submit" class="btn btn-show">הצגת הדוח</button>
+    </form>
+    <div class="shortcuts">
+      {% for label, d1, d2 in shortcuts %}
+        <a href="?from={{ d1|date:'Y-m-d' }}&to={{ d2|date:'Y-m-d' }}">{{ label }}</a>
+      {% endfor %}
+    </div>
+    {% if report %}
+    <div class="actions">
+      <button type="button" class="btn btn-pdf" onclick="window.print()">שמירת הדוח כ-PDF</button>
+      <a class="btn btn-xlsx" href="{{ excel_url }}?from={{ date_from|date:'Y-m-d' }}&to={{ date_to|date:'Y-m-d' }}">הורדת גיליון Excel של כל הקבלות</a>
+      <a class="back" href="{{ back_url }}">→ חזרה לרשימת הקבלות</a>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if error %}
+    <div class="error">{{ error }}</div>
+  {% endif %}
+
+  {% if report %}
+  <div class="page">
+    <div class="head">
+      <div>
+        <h2>דוח הכנסות מקבלות</h2>
+        <div>חוות מסילת ציון · עוסק פטור מס' 322601436</div>
+      </div>
+      <div class="muted">
+        תקופה: מ-<bdi>{{ date_from|date:"d.m.Y" }}</bdi> עד <bdi>{{ date_to|date:"d.m.Y" }}</bdi><br>
+        הופק ב-<bdi>{{ generated_at|date:"d.m.Y" }}</bdi> בשעה <bdi>{{ generated_at|date:"H:i" }}</bdi>
+      </div>
+    </div>
+
+    <div class="cards">
+      <div class="card main"><div class="muted">סה״כ הכנסה (קבלות תקפות)</div><div class="n"><bdi>{{ report.valid_total|shekel }}</bdi></div></div>
+      <div class="card"><div class="muted">קבלות שהונפקו</div><div class="n">{{ report.total_count }}</div></div>
+      <div class="card"><div class="muted">מתוכן תקפות</div><div class="n">{{ report.valid_count }}</div></div>
+      <div class="card"><div class="muted">מתוכן מבוטלות</div><div class="n">{{ report.void_count }}</div>
+        {% if report.void_count %}<div class="muted"><bdi>{{ report.void_total|shekel }}</bdi> — לא נכללו בסכום</div>{% endif %}</div>
+    </div>
+
+    <h3>רצף מספרי הקבלות</h3>
+    {% if report.first_number %}
+      <div class="muted" style="margin-bottom:6px">מקבלה <bdi>{{ report.first_number }}</bdi> עד קבלה <bdi>{{ report.last_number }}</bdi></div>
+      {% if report.missing_numbers %}
+        <div class="warn">
+          <b>⚠ חסרים מספרים ברצף ({{ report.missing_numbers|length }})</b>
+          <bdi>{{ report.missing_numbers|join:", " }}</bdi>
+        </div>
+      {% else %}
+        <div class="ok">✓ הרצף שלם — אין מספרים חסרים</div>
+      {% endif %}
+    {% elif report.receipts %}
+      <div class="muted">לקבלות בתקופה הזו אין מספר רץ בפורמט A- (למשל קבלות בדיקה), ולכן לא נבדק רצף.</div>
+    {% else %}
+      <div class="muted">אין קבלות בתקופה הזו.</div>
+    {% endif %}
+
+    {% if report.by_method %}
+    <h3>לפי אמצעי תשלום (קבלות תקפות)</h3>
+    <table>
+      <thead><tr><th>אמצעי תשלום</th><th>קבלות</th><th>סכום</th></tr></thead>
+      <tbody>
+        {% for label, n, total in report.by_method %}
+          <tr><td>{{ label }}</td><td>{{ n }}</td><td class="num"><bdi>{{ total|shekel }}</bdi></td></tr>
+        {% endfor %}
+      </tbody>
+      <tfoot><tr><td>סה״כ</td><td>{{ report.valid_count }}</td><td class="num"><bdi>{{ report.valid_total|shekel }}</bdi></td></tr></tfoot>
+    </table>
+    {% endif %}
+
+    {% if report.by_month|length > 1 %}
+    <h3>לפי חודש (קבלות תקפות)</h3>
+    <table>
+      <thead><tr><th>חודש</th><th>קבלות</th><th>סכום</th></tr></thead>
+      <tbody>
+        {% for label, n, total in report.by_month %}
+          <tr><td>{{ label }}</td><td>{{ n }}</td><td class="num"><bdi>{{ total|shekel }}</bdi></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+
+    {% if report.receipts %}
+    <h3>כל הקבלות בתקופה</h3>
+    <table>
+      <thead><tr><th>מס' קבלה</th><th>תאריך</th><th>שעה</th><th>לקוח</th><th>סכום</th><th>אמצעי תשלום</th><th>סטטוס</th></tr></thead>
+      <tbody>
+        {% for r in report.receipts %}
+          <tr{% if r.is_void %} class="void"{% endif %}>
+            <td class="num"><bdi>{{ r.receipt_number }}</bdi></td>
+            <td class="num">{{ r.created_at|date:"d.m.Y" }}</td>
+            <td class="num">{{ r.created_at|date:"H:i" }}</td>
+            <td>{{ r.customer_name }}</td>
+            <td class="num"><bdi>{{ r.amount|shekel }}</bdi></td>
+            <td>{{ r.get_payment_method_display }}</td>
+            <td class="status">{% if r.is_void %}מבוטלת{% else %}תקפה{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  {% endif %}
+</body>
+</html>

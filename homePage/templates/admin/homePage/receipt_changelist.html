@@ -1,0 +1,12 @@
+{% extends "admin/change_list.html" %}
+{# מוסיף מעל רשימת הקבלות כפתור בולט לדוח ההכנסות (סינון מתאריך עד תאריך, סיכומים, PDF ו-Excel). #}
+{# שאר הכפתורים (הוספה וכו') נשארים כמו שהם. #}
+{% block object-tools-items %}
+  <li>
+    <a href="{% url 'admin:homePage_receipt_report' %}"
+       style="background:#2e7d32;color:#fff;font-weight:700;font-size:14px;padding:8px 16px;">
+      📊 דוח הכנסות מתאריך עד תאריך · Excel
+    </a>
+  </li>
+  {{ block.super }}
+{% endblock %}
