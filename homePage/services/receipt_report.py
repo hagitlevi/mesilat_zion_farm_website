@@ -181,7 +181,7 @@ def build_receipt_report_xlsx(report: ReceiptReport) -> bytes:
         if fmt:
             s.cell(row=s.max_row, column=2).number_format = fmt
 
-    s.append(["דוח הכנסות מקבלות — חוות מסילת ציון"])
+    s.append(["דוח הכנסות — חוות מסילת ציון"])
     s.cell(row=1, column=1).font = Font(bold=True, size=14)
     pair("תקופה", period)
     pair("הופק בתאריך", timezone.localtime().strftime("%d/%m/%Y %H:%M"))
@@ -194,7 +194,10 @@ def build_receipt_report_xlsx(report: ReceiptReport) -> bytes:
     pair("סכום הקבלות המבוטלות (לא נכלל)", float(report.void_total), money)
     if report.first_number:
         pair("טווח מספרי קבלות", f"{report.first_number} – {report.last_number}")
-    pair("מספרים חסרים ברצף", ", ".join(report.missing_numbers) if report.missing_numbers else "אין")
+    if report.missing_numbers:
+        pair("⚠ מספרים חסרים ברצף", ", ".join(report.missing_numbers))
+        s.cell(row=s.max_row, column=1).font = Font(bold=True, color="C62828")
+        s.cell(row=s.max_row, column=2).font = Font(bold=True, color="C62828")
 
     if report.by_method and EXCEL_INCLUDE_PAYMENT_METHOD:
         s.append([])

@@ -56,7 +56,7 @@
 </head>
 <body>
   <div class="toolbar">
-    <h1>דוח הכנסות מקבלות</h1>
+    <h1>דוח הכנסות</h1>
     <form method="get">
       <label>מתאריך <input type="date" name="from" value="{{ date_from|date:'Y-m-d' }}" required></label>
       <label>עד תאריך (כולל) <input type="date" name="to" value="{{ date_to|date:'Y-m-d' }}" required></label>
@@ -84,7 +84,7 @@
   <div class="page">
     <div class="head">
       <div>
-        <h2>דוח הכנסות מקבלות</h2>
+        <h2>דוח הכנסות</h2>
         <div>חוות מסילת ציון</div>
       </div>
       <div class="muted">
@@ -109,8 +109,6 @@
           <b>⚠ חסרים מספרים ברצף ({{ report.missing_numbers|length }})</b>
           <bdi>{{ report.missing_numbers|join:", " }}</bdi>
         </div>
-      {% else %}
-        <div class="ok">✓ הרצף שלם — אין מספרים חסרים</div>
       {% endif %}
     {% elif report.receipts %}
       <div class="muted">לקבלות בתקופה הזו אין מספר רץ בפורמט A- (למשל קבלות בדיקה), ולכן לא נבדק רצף.</div>
@@ -146,13 +144,12 @@
     {% if report.receipts %}
     <h3>כל הקבלות בתקופה</h3>
     <table>
-      <thead><tr><th>מס' קבלה</th><th>תאריך</th><th>שעה</th><th>לקוח</th><th>סכום</th><th>אמצעי תשלום</th><th>סטטוס</th></tr></thead>
+      <thead><tr><th>מס' קבלה</th><th>תאריך</th><th>לקוח</th><th>סכום</th><th>אמצעי תשלום</th><th>סטטוס</th></tr></thead>
       <tbody>
         {% for r in report.receipts %}
           <tr{% if r.is_void %} class="void"{% endif %}>
             <td class="num"><bdi>{{ r.receipt_number }}</bdi></td>
             <td class="num">{{ r.created_at|date:"d.m.Y" }}</td>
-            <td class="num">{{ r.created_at|date:"H:i" }}</td>
             <td>{{ r.customer_name }}</td>
             <td class="num"><bdi>{{ r.amount|shekel }}</bdi></td>
             <td>{{ r.get_payment_method_display }}</td>
